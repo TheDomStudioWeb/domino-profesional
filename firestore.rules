@@ -3,7 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function mail() { return request.auth.token.email.lower(); }
-    function logueado() { return request.auth != null && request.auth.token.email != null; }
+    // Solo cuentan los correos confirmados: nadie puede crearse una cuenta con el correo de otro y entrar en su lugar.
+    function logueado() { return request.auth != null && request.auth.token.email != null && request.auth.token.email_verified == true; }
 
     // Perfil del personal: el documento de "users" tiene como ID el email en minúsculas.
     function perfil() { return get(/databases/$(database)/documents/users/$(mail())).data; }

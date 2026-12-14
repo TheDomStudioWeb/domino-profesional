@@ -672,6 +672,9 @@ async function iniciarApp() {
             window.location.replace('login.html');
             return;
         }
+        // Correo sin confirmar: se cierra la sesión y el ingreso le manda el mail para confirmarlo.
+        if (!usuario.emailVerified) { try { await usuario.reload(); } catch (e) {} }
+        if (!usuario.emailVerified) { try { await signOut(auth); } catch (e) {} window.location.replace('login.html'); return; }
         
         const q = query(collection(db, "users"), where("email", "==", usuario.email));
         const userSnap = await getDocs(q);
