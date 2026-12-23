@@ -90,9 +90,10 @@ function despachar_(p) {
   const PUB = { inicio: inicio_, config_publica: configPublica_, horarios_libres: horariosLibres_, reservar: reservar_, ver_turno: verTurno_, cancelar_turno: cancelarTurno_ };
   if (PUB[a]) return PUB[a](p);
   if (a === 'login') return login_(p.email, p.clave);
+  if (a === 'vida') return vidaDatos_(p); // DOMino Vida: con la llave personal de solo lectura, sin sesión
   const u = validarToken_(p.token);
   if (!u) return { ok: false, error: 'sesion_invalida' };
-  const PRIV = { agenda: agenda_, historial: historial_, vincular_cliente: vincularCliente_, crear_turno: crearTurno_, cambiar_estado: cambiarEstado_, reprogramar: reprogramar_, guardar_bloqueo: guardarBloqueo_, recordatorios_manana: recordatoriosManana_, marcar_avisado: marcarAvisado_ };
+  const PRIV = { vida_llave: vidaLlave_, agenda: agenda_, historial: historial_, vincular_cliente: vincularCliente_, crear_turno: crearTurno_, cambiar_estado: cambiarEstado_, reprogramar: reprogramar_, guardar_bloqueo: guardarBloqueo_, recordatorios_manana: recordatoriosManana_, marcar_avisado: marcarAvisado_ };
   if (!PRIV[a]) return { ok: false, error: 'accion_desconocida' };
   return PRIV[a](p, u);
 }
@@ -293,7 +294,7 @@ function agenda_(p, u) {
     const s = servs.find(x => String(x.id) === String(t.servicio_id)) || {};
     return Object.assign({}, t, { servicio: s.nombre });
   });
-  return { ok: true, turnos: turnos, recursos: leerHoja_(HOJAS.recursos), servicios: servs, bloqueos: leerHoja_(HOJAS.bloqueos), config: config_() };
+  return { ok: true, turnos: turnos, recursos: leerHoja_(HOJAS.recursos), servicios: servs, bloqueos: leerHoja_(HOJAS.bloqueos), config: config_(), vida: !!vidaRecurso_(u) };
 }
 function crearTurno_(p, u) {
   if (u.rol === 'Profesional' && recursoDe_(u) !== String(p.recurso_id)) throw falla_('sin_permiso');
@@ -507,3 +508,33 @@ function agregarFila_(hoja, columnas, obj) {
   invalidarHoja_(hoja);
 }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ── DOMino Vida: los turnos propios, para verlos en la agenda personal ──
+// La llave es de solo lectura y no abre sesión. Se corta si la persona deja de estar activa. Para anular todas
+// juntas, cambiar la propiedad VIDA_SERIE del script. No salen teléfonos, correos, notas, servicios ni pacientes.
+function vidaFirma_(datos) { return firma_('vida:' + (PropertiesService.getScriptProperties().getProperty('VIDA_SERIE') || '1') + ':' + datos); }
+/** La agenda propia. Quien ve todo y no tiene una asignada usa la única que hay; si hay varias, ninguna. */
+function vidaRecurso_(u) {
+  const propio = recursoDe_(u); if (propio) return propio;
+  const l = activos_(HOJAS.recursos);
+  return ROLES_AGENDA_TOTAL.indexOf(u.rol) > -1 && l.length === 1 ? String(l[0].id) : null;
+}
+function vidaLlave_(p, u) {
+  if (!vidaRecurso_(u)) return { ok: false, error: 'sin_agenda' };
+  const datos = Utilities.base64EncodeWebSafe(Utilities.newBlob(String(u.email).toLowerCase()).getBytes()).replace(/=+$/, '');
+  return { ok: true, llave: datos + '.' + vidaFirma_(datos) };
+}
+function vidaDatos_(p) {
+  const x = String(p.k || '').split('.');
+  if (x.length !== 2 || !x[0] || !iguales_(vidaFirma_(x[0]), x[1])) return { ok: false, error: 'clave' };
+  const email = Utilities.newBlob(Utilities.base64DecodeWebSafe(x[0])).getDataAsString();
+  const u = leerHoja_(HOJAS.usuarios).find(y => String(y.email).toLowerCase() === email);
+  if (!u || String(u.estado) !== 'Activo') return { ok: false, error: 'clave' };
+  if (!validaFecha_(p.desde) || !validaFecha_(p.hasta)) throw falla_('fecha_invalida');
+  const rec = vidaRecurso_(u); if (!rec) return { ok: false, error: 'sin_agenda' };
+  const items = leerHoja_(HOJAS.turnos).filter(t => String(t.recurso_id) === rec && t.fecha >= p.desde && t.fecha <= p.hasta).slice(0, 300).map(t => ({
+    id: String(t.id), n: 'Turno con ' + (String(t.contacto_nombre || '').trim() || 'cliente'), fecha: String(t.fecha), hora: String(t.hora || ''), dur: Number(t.duracion_min) || 30, lugar: '',
+    estado: t.estado === 'Atendido' ? 'hecho' : ESTADOS_ACTIVOS.indexOf(t.estado) > -1 ? 'activo' : 'cancelado'
+  }));
+  return { ok: true, items: items };
+}

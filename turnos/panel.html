@@ -336,9 +336,19 @@ async function controles() {
 function pMas(res) {
   const link = new URL('reserva.html', location.href).href, recs = S.ag.recursos;
   M.innerHTML = `<h2>Enlace de reserva</h2><p style="color:var(--mut);margin:0 0 8px">Compártalo por WhatsApp o Instagram, o imprímalo como QR.</p><div class="res" style="word-break:break-all;color:var(--gold)">${E(link)}</div><button class="btn sec" id="cp">Copiar enlace</button>
+  ${S.ag.vida ? '<h2>DOMino Vida</h2><p style="color:var(--mut);margin:0 0 8px">Vea sus turnos en su agenda personal, con recordatorios. Se comparten solo el nombre, el día y la hora.</p><button class="btn sec" id="cv">Conectar con DOMino Vida</button>' : ''}
   ${gestion() ? `<h2>Bloquear horarios</h2><p style="color:var(--mut);margin:0 0 4px">Feriados, vacaciones o licencias. Nadie podrá reservar en ese lapso.</p>${res || ''}<label for="bp">Profesional</label><select id="bp"><option value="*">Todos</option>${recs.map(r => `<option value="${E(r.id)}">${E(r.nombre)}</option>`).join('')}</select><div class="row2"><div><label for="bd">Desde</label><input id="bd" type="date" value="${hoyL()}"></div><div><label for="bh">Hasta</label><input id="bh" type="date" value="${hoyL()}"></div></div><label for="bm">Motivo</label><input id="bm" maxlength="80" placeholder="Feriado, vacaciones…"><button class="btn" id="bg">Bloquear</button>
   <h2>Bloqueos vigentes</h2><div class="lista">${S.ag.bloqueos.filter(b => String(b.hasta).slice(0, 10) >= hoyL()).map(b => `<div class="rec"><b>${E(b.motivo || 'Bloqueo')}</b><span class="msg">${E(b.recurso_id === '*' ? 'Todos' : recDe(b.recurso_id).nombre || b.recurso_id)} · ${E(String(b.desde).slice(0, 10))} a ${E(String(b.hasta).slice(0, 10))}</span></div>`).join('') || '<div class="vacio">No hay bloqueos cargados.</div>'}</div>` : ''}`;
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(link); $('#cp').textContent = '¡Copiado!'; } catch (e) { $('#cp').textContent = 'Seleccione y copie el enlace'; } };
+  const cv = $('#cv'); if (cv) cv.onclick = async () => {
+    const v = window.open('about:blank', '_blank'); cv.disabled = true; cv.textContent = 'Conectando…'; // se abre ya: después de esperar, el navegador la bloquearía
+    const r = await api('vida_llave');
+    if (!r.ok) { if (v) v.close(); cv.disabled = false; cv.textContent = 'No se pudo conectar. Intente de nuevo'; return; }
+    const d = JSON.stringify({ n: S.ag.config.nombre, t: 'turnos', u: window.TURNOS_API, k: r.llave, w: location.origin + location.pathname });
+    const url = 'https://domino-vida.web.app/#hub=' + btoa(String.fromCharCode(...new TextEncoder().encode(d))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    if (v) { v.opener = null; v.location.replace(url); } else location.href = url;
+    cv.disabled = false; cv.textContent = 'Conectar con DOMino Vida';
+  };
   const bg = $('#bg'); if (bg) bg.onclick = async () => { if ($('#bh').value < $('#bd').value) return pMas('<div class="err">La fecha final es anterior a la inicial.</div>'); bg.disabled = true; bg.textContent = 'Guardando…'; const r = await api('guardar_bloqueo', { recurso_id: $('#bp').value, desde: $('#bd').value + ' 00:00', hasta: $('#bh').value + ' 23:59', motivo: $('#bm').value }); if (!r.ok) return pMas(err(r.error)); await cargarAgenda(true); pMas('<div class="ok"><b>Listo.</b> Horarios bloqueados.</div>'); };
 }
 // Botón del encabezado: vuelve un paso atrás hasta la agenda; en la agenda lleva al Hub (Inicio).
