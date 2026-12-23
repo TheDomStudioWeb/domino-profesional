@@ -34,3 +34,7 @@ Con sesión: `login`, `agenda`, `crear_turno`, `cambiar_estado`, `reprogramar`, 
 3. Respuesta (JSON): `negocio`, `resumen {hoy, por_confirmar, atendidos_hoy}`, `proximo_turno`, `turnos_hoy[]`, `por_confirmar[]` y `novedades[]` (turnos que entraron en las últimas 48 h; cada uno con `id`, para que el launcher avise cuando aparece un id nuevo). Cada turno trae `hora, fecha, nombre, mascota, servicio, profesional, estado, origen`. **No trae teléfonos ni correos.**
 4. Sin launcher: abrir `turnos/widget.html` en el teléfono, pegar la clave una vez (queda solo en ese teléfono) y agregarla a la pantalla de inicio. Se actualiza sola cada minuto.
 5. Si la clave se filtra: borrar `LAUNCHER_KEY` en Propiedades del script y volver a ejecutar `prepararWidget`.
+
+## Conexión con DOMino Vida
+1. Pegar el `Code.gs` nuevo y publicar: **Implementar → Administrar implementaciones → editar → Versión nueva**. Hasta entonces el botón no aparece en «Más».
+2. La llave de cada persona es de solo lectura y no abre sesión. Se corta al pasarla a Baja; para anular todas juntas, cambiar la propiedad `VIDA_SERIE` del script (por ejemplo, a 2).

@@ -63,3 +63,6 @@ Estados del turno: Por confirmar → Confirmado → En sala («Llegó») → Ate
 - Muestra en el teléfono: el próximo turno, cuántos turnos hay hoy, cuántas solicitudes están por confirmar, los turnos de hoy y las novedades de las últimas 48 horas.
 - Se ve dentro del launcher (con la clave del widget) o abriendo `widget.html` y agregándola a la pantalla de inicio. Se actualiza sola cada minuto.
 - La clave se genera ejecutando `prepararWidget` en Apps Script. El widget no muestra teléfonos ni correos.
+
+## Turnos en DOMino Vida
+Cada profesional puede ver sus turnos en DOMino Vida, la app para organizar el día. En el panel, «Más», toca «Conectar con DOMino Vida» y confirma. Pasan solo el nombre del contacto, el día, la hora y la duración: no pasan teléfonos, notas, servicios ni pacientes. El botón aparece para quien tiene una agenda propia (su correo en `usuario_email` de la hoja `recursos`) o cuando el negocio tiene una sola.

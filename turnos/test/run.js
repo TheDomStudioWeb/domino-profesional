@@ -48,4 +48,17 @@ T('widget: sin clave no responde; con clave muestra turnos de hoy, solicitudes y
   assert(!JSON.stringify(w).includes('contacto_tel') && !JSON.stringify(w).includes('laura@correo'));
   assert.strictEqual(get({}).servicio, 'DOMino Turnos');
 });
+console.log('DOMino Vida');
+T('llave personal: solo turnos propios, sin datos de contacto; se corta con la baja o al cambiar la serie', () => {
+  const m = nuevo(), rc = entrar(m, 'recepcion@ejemplo.test', 'ejemplo-5678').token, col = m.libros.usuarios.find(f => f[1] === 'vet1@ejemplo.test');
+  ['R1', 'R2'].forEach(r => assert(m.llamar({ accion: 'crear_turno', token: rc, servicio_id: 'S1', recurso_id: r, fecha: '2026-10-27', hora: '10:00', nombre: 'Cliente ' + r, tel: '2615551111', nota: 'nota privada' }).ok));
+  assert.strictEqual(m.llamar({ accion: 'vida_llave', token: rc }).error, 'sin_agenda');
+  const tk = entrar(m, 'vet1@ejemplo.test', col[3]).token, k = m.llamar({ accion: 'vida_llave', token: tk }).llave, pedir = x => m.llamar({ accion: 'vida', k: x, desde: '2026-10-26', hasta: '2026-11-26' });
+  const r = pedir(k); assert(r.ok && r.items.length === 1 && r.items[0].n === 'Turno con Cliente R1' && r.items[0].hora === '10:00' && r.items[0].estado === 'activo', JSON.stringify(r));
+  assert(!/261555|privada|@/.test(JSON.stringify(r)));
+  assert.strictEqual(pedir(tk).error, 'clave'); assert.strictEqual(pedir(k + 'a').error, 'clave'); assert.strictEqual(pedir('').error, 'clave');
+  assert.strictEqual(m.llamar({ accion: 'agenda', token: k, desde: '2026-10-26', hasta: '2026-10-30' }).error, 'sesion_invalida');
+  m.props.VIDA_SERIE = '2'; assert.strictEqual(pedir(k).error, 'clave'); delete m.props.VIDA_SERIE;
+  col[4] = 'Baja'; m.ctx.CacheService.getScriptCache().remove('usuarios'); assert.strictEqual(pedir(k).error, 'clave');
+});
 console.log(`\n${ok} bien, ${fail} con error`); process.exit(fail ? 1 : 0);
