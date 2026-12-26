@@ -66,3 +66,7 @@ Estados del turno: Por confirmar → Confirmado → En sala («Llegó») → Ate
 
 ## Turnos en DOMino Vida
 Cada profesional puede ver sus turnos en DOMino Vida, la app para organizar el día. En el panel, «Más», toca «Conectar con DOMino Vida» y confirma. Pasan solo el nombre del contacto, el día, la hora y la duración: no pasan teléfonos, notas, servicios ni pacientes. El botón aparece para quien tiene una agenda propia (su correo en `usuario_email` de la hoja `recursos`) o cuando el negocio tiene una sola.
+
+## Ingreso con foto (26/12/2026)
+- El ingreso de la agenda muestra la misma foto que el del Hub: arriba en el celular y a la izquierda en la computadora. Se entra igual que antes, y «‹ Inicio» sigue llevando al Hub.
+- La foto es `imagenes/ingreso.webp`: si se cambia, cambia en los dos ingresos.
