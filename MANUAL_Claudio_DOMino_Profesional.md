@@ -99,7 +99,7 @@ Funcionan en el dispositivo; no guardan ni envían lo que se carga.
 
 
 ## Marca del negocio y pantalla de ingreso
-- La pantalla de ingreso muestra solo el logo de DOMino.
+- La pantalla de ingreso muestra el logo de DOMino junto a una foto del rubro (no la marca del negocio).
 - Dentro del Hub, el menú lateral muestra el logo y el nombre del estudio que contrata, no los de DOMino. Si todavía no se cargó el logo, se ve el de DOMino.
 
 ## Primer ingreso y profesión del estudio
@@ -131,3 +131,11 @@ La pantalla de ingreso muestra un solo botón dorado **Ingresar**. Al tocarlo, e
   - *«No me llegó el mail»*: que revise spam o promociones y que vuelva a ingresar (se manda otro). Si sigue sin llegar, que use «¿Olvidaste tu contraseña?»: ese mail también confirma el correo.
   - *«Me dice que falta confirmar pero ya toqué el enlace»*: que cierre la app y vuelva a ingresar con su clave.
   - *«Dice que el correo ya tenía cuenta»* (al dar de alta a alguien): la persona conserva su clave. Si no la recuerda, o no fue ella quien creó esa cuenta, que use «Olvidé mi contraseña»: al cambiar la clave se cierra cualquier otra sesión.
+
+## Pantalla de ingreso con foto (26/12/2026)
+- La pantalla de ingreso (la del estudio y el portal de clientes) muestra una foto del rubro: un escritorio de estudio con un libro abierto y sillas de cuero. En la computadora ocupa la parte izquierda; en el celular va arriba. El corte en diagonal es el mismo en toda la familia DOMino.
+- Se entra igual que antes: no cambió ningún paso ni ninguna clave.
+- **Para cambiar la foto:** reemplazar `imagenes/ingreso.webp` por otra con el mismo nombre (unos 1660 × 1440 px).
+- Foto: fotograma de un video de Tima Miroshnichenko en Pexels (uso libre): https://www.pexels.com/video/a-study-table-6549284/
+
+**Dirección de arte usada:** concepto «el oficio en primer plano»; estructura de dos planos (foto y acceso); gesto: corte en ángulo, compartido por la familia.
