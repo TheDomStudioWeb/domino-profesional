@@ -12,7 +12,7 @@ Datos de **ejemplo** (Veterinaria Ejemplo). No es un negocio real.
 2. Extensiones → Apps Script. Pegar `Code.gs` y, en Configuración del proyecto, activar «mostrar appsscript.json» y pegar el de esta carpeta.
 3. Ejecutar `protegerClaves` (autoriza los permisos) y después `configurarDisparador` (aviso diario por correo a las 18:00).
 4. Implementar → Nueva implementación → Aplicación web. Ejecutar como: **yo**. Acceso: **cualquier persona**. Copiar la dirección `/exec`.
-5. Cambiar las claves de ejemplo de la hoja `usuarios` (se protegen solas al primer ingreso).
+5. Cargar las personas reales en la hoja `usuarios`, cada una con su clave larga (se protegen solas al primer ingreso). La planilla no trae usuarios.
 
 ## Cómo se habla con el servicio
 Todo es POST con un texto JSON (`Content-Type: text/plain`, evita el preaviso CORS). Ejemplo:

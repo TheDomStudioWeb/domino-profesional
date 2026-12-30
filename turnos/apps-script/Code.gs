@@ -447,6 +447,7 @@ function huellaClave_(sal, clave) {
 }
 function hashClave_(clave) { const sal = Utilities.getUuid().replace(/-/g, ''); return 'h1$' + sal + '$' + huellaClave_(sal, clave); }
 function claveCorrecta_(guardada, ingresada) {
+  if (!String(guardada || '').trim() || !String(ingresada || '').trim()) return false; // sin clave cargada no se entra
   if (esHashClave_(guardada)) { const x = String(guardada).split('$'); return iguales_(x[2], huellaClave_(x[1], ingresada)); }
   return iguales_(guardada, ingresada);
 }
@@ -540,6 +541,32 @@ function agregarFila_(hoja, columnas, obj) {
   invalidarHoja_(hoja);
 }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ── Planilla nueva (una sola vez) ─────────────────────────────────
+/** Ejecutar UNA vez desde el editor en una planilla nueva: crea las 8 hojas con datos inventados. No toca una planilla que ya las tiene. */
+function crearPlanilla() {
+  const libro = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(HOJAS).forEach(k => { if (libro.getSheetByName(HOJAS[k])) throw new Error('Esta planilla ya tiene la hoja «' + HOJAS[k] + '». No se cambió nada.'); });
+  const horarios = [['recurso_id', 'dia_semana', 'desde', 'hasta']];
+  [1, 2, 3, 4, 5].forEach(d => { horarios.push(['R1', d, '09:00', '13:00'], ['R1', d, '16:00', '19:00'], ['R2', d, '10:00', '14:00']); });
+  const datos = {
+    config: [['clave', 'valor'], ['nombre', 'Estudio Ejemplo'], ['rubro', 'contador'], ['telefono', '261 000 0000'], ['paso_min', 30], ['modo_reserva', 'solicitud'], ['anticipacion_min_horas', 2], ['cancelacion_limite_horas', 4], ['ventana_dias', 30]],
+    recursos: [['id', 'nombre', 'tipo', 'color', 'usuario_email', 'activo'], ['R1', 'Contadora Ejemplo', 'profesional', '#4CC38A', '', 'si'], ['R2', 'Contador Muestra', 'profesional', '#D4AF37', '', 'si']],
+    servicios: [['id', 'nombre', 'duracion_min', 'recursos', 'publico', 'activo'], ['S1', 'Consulta contable', 30, 'R1,R2', 'si', 'si'], ['S2', 'Monotributo', 30, 'R1,R2', 'si', 'si'], ['S3', 'Sueldos y cargas sociales', 60, 'R1', 'si', 'si']],
+    horarios: horarios,
+    bloqueos: [['id', 'recurso_id', 'desde', 'hasta', 'motivo']],
+    turnos: [COL_TURNOS],
+    slots: [['clave', 'turno_id']],
+    usuarios: [['nombre', 'email', 'rol', 'clave', 'estado']]
+  };
+  Object.keys(datos).forEach(n => {
+    const f = datos[n], h = libro.insertSheet(n);
+    if (n === 'horarios') h.getRange(1, 1, 200, f[0].length).setNumberFormat('@'); // las horas quedan como texto
+    h.getRange(1, 1, f.length, f[0].length).setValues(f.map(r => r.map(String)));
+    h.setFrozenRows(1);
+  });
+  console.log('Listo: 8 hojas creadas. Falta cargar su usuario en la hoja «usuarios».');
+}
 
 // ── DOMino Vida: los turnos propios, para verlos en la agenda personal ──
 // La llave es de solo lectura y no abre sesión. Se corta si la persona deja de estar activa. Para anular todas
