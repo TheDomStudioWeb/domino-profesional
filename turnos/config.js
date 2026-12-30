@@ -1,2 +1,2 @@
 // Dirección del servicio del negocio (Apps Script). Un negocio, una dirección.
-window.TURNOS_API = 'https://script.google.com/macros/s/AKfycbwg3bpGsFpiPlPPqlAJWSws85RqDQSnqf2CJFGLK4izAgfatGFptA7VaqW7v2MDyTB6/exec';
+window.TURNOS_API = 'https://script.google.com/macros/s/AKfycbzNajeaMEgkQFJiEPJeqrM7Pf2n_wPA5XQ6NtPbG0fMu3yjc6zRyuvDa97yIjGG9HYdrA/exec';
