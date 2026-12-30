@@ -35,7 +35,8 @@ service cloud.firestore {
     // Clientes: el personal gestiona todo; el cliente ve solo su ficha.
     match /clients/{id} {
       allow read: if esPersonal() || (logueado() && resource.data.usuario_id == request.auth.token.email) || tieneAcceso(id);
-      allow write: if esPersonal();
+      allow create, update: if esPersonal();
+      allow delete: if esSenior();
     }
 
     // Datos del estudio: nombre, profesión, equipo y logo. Lo lee el personal; solo un Profesional Senior lo cambia.
@@ -54,9 +55,20 @@ service cloud.firestore {
     }
 
     // Documentos: personal total; el cliente ve y sube solo los de su ficha.
+    // Lo que manda el cliente lleva los campos de siempre y un enlace https.
+    function documentoValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['cliente_id', 'categoria', 'nombre_archivo', 'fecha_subida', 'estado', 'url_descarga'])
+        && d.nombre_archivo is string && d.nombre_archivo.size() <= 300
+        && d.get('categoria', '') is string && d.get('categoria', '').size() <= 100
+        && d.get('fecha_subida', '') is string && d.get('fecha_subida', '').size() <= 40
+        && d.get('estado', 'Pendiente de Procesar') == 'Pendiente de Procesar'
+        && d.url_descarga is string && d.url_descarga.size() <= 2000 && d.url_descarga.matches('https://.*');
+    }
     match /documents/{id} {
-      allow read: if esPersonal() || esDueno(resource.data.cliente_id) || tieneAcceso(resource.data.cliente_id);
-      allow create: if esPersonal() || esDueno(request.resource.data.cliente_id) || puede(request.resource.data.cliente_id, 'puede_subir');
+      allow read: if esPersonal() || esDueno(resource.data.cliente_id) || puede(resource.data.cliente_id, 'puede_descargar');
+      allow create: if esPersonal()
+        || (documentoValido() && (esDueno(request.resource.data.cliente_id) || puede(request.resource.data.cliente_id, 'puede_subir')));
       allow update, delete: if esPersonal();
     }
 
@@ -72,8 +84,12 @@ service cloud.firestore {
       allow write: if esPersonal();
     }
 
+    // Chat interno: cada uno escribe con su propia cuenta; solo un Senior borra.
     match /mensajes/{id} {
-      allow read, write: if esPersonal();
+      allow read: if esPersonal();
+      allow create: if esPersonal() && request.resource.data.autor_uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if esSenior();
     }
   }
 }

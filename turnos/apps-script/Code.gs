@@ -19,6 +19,7 @@ const MAX_INTENTOS_LOGIN = 5;
 const MIN_BLOQUEO_LOGIN = 10;
 const HASH_VUELTAS = 1000;
 const MAX_RESERVAS_TEL_DIA = 3;
+const MAX_RESERVAS_HORA = 20, MAX_RESERVAS_DIA = 80, MAX_CORREOS_DESTINO_DIA = 3, MAX_CORREOS_NEGOCIO_DIA = 30; // topes de la reserva pública
 const ROLES = ['Senior', 'Mid Senior', 'Asistente', 'Profesional'];
 const ROLES_GESTION = ['Senior', 'Mid Senior'];
 const ROLES_AGENDA_TOTAL = ['Senior', 'Mid Senior', 'Asistente'];
@@ -228,6 +229,7 @@ function reservar_(p) {
   const c = config_();
   const nombre = limpiar_(p.nombre, 80), tel = String(p.tel || '').replace(/[^\d+]/g, '').slice(0, 20), email = limpiar_(p.email, 80);
   if (nombre.length < 2) throw falla_('falta_nombre');
+  if (conEnlace_(nombre) || conEnlace_(p.sujeto_nombre)) throw falla_('nombre_invalido');
   if (tel.length < 6) throw falla_('falta_telefono');
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw falla_('email_invalido');
   if (!p.consentimiento) throw falla_('falta_consentimiento');
@@ -236,11 +238,41 @@ function reservar_(p) {
   if (n >= MAX_RESERVAS_TEL_DIA) throw falla_('demasiadas_reservas');
   const sv = activos_(HOJAS.servicios).find(x => String(x.id) === String(p.servicio_id));
   if (!sv || String(sv.publico).toLowerCase() === 'no') throw falla_('servicio_invalido');
+  if (!contarHora_('rh', MAX_RESERVAS_HORA, true) || !contarDia_([['r', MAX_RESERVAS_DIA]], true)) throw falla_('sistema_ocupado');
   const estado = c.modo_reserva === 'inmediata' ? 'Confirmado' : 'Por confirmar';
   const t = ocuparYGuardar_({ estado: estado, fecha: p.fecha, hora: p.hora, recurso_id: p.recurso_id, servicio_id: p.servicio_id, contacto_nombre: nombre, contacto_tel: tel, contacto_email: email, sujeto_nombre: limpiar_(p.sujeto_nombre, 60), sujeto_tipo: limpiar_(p.sujeto_tipo, 30), nota: limpiar_(p.nota, 300), origen: 'web', consentimiento: 'si' });
-  cache.put(kT, String(n + 1), 86400);
-  avisoCorreo_(t, estado === 'Confirmado' ? 'confirmado' : 'recibido', c);
+  cache.put(kT, String(n + 1), 21600); contarHora_('rh', MAX_RESERVAS_HORA); contarDia_([['r', MAX_RESERVAS_DIA]]); // solo cuentan las reservas que se concretaron
+  if (email && puedeAvisar_(email)) avisoCorreo_(t, estado === 'Confirmado' ? 'confirmado' : 'recibido', c);
   return { ok: true, codigo: t.codigo, estado: estado, fecha: t.fecha, hora: t.hora };
+}
+// Un nombre no lleva direcciones web: viaja en los correos que salen a nombre del negocio.
+function conEnlace_(v) { return /:\/\/|www\.|[^\s@]+\.(com|net|org|info|ar|io|app|xyz|link|site|online|top|ly|me|co|gl|shop|club)(\b|\/)/i.test(String(v || '')); }
+// Contadores con tope. Con «solo mirar» no suman: dicen si queda lugar. Con cerrojo, para que dos pedidos juntos no cuenten como uno.
+// Los topes por día van en Propiedades (la caché dura 6 horas como máximo); una sola propiedad, que se reinicia cada día.
+function contarHora_(clave, tope, soloMirar) {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return false;
+  try {
+    const cache = CacheService.getScriptCache(), k = clave + '_' + Math.floor(Date.now() / 3600000), n = Number(cache.get(k) || 0);
+    if (n >= tope) return false;
+    if (soloMirar) return true;
+    cache.put(k, String(n + 1), 3700); return true;
+  } finally { lock.releaseLock(); }
+}
+function contarDia_(topes, soloMirar) { // topes: [[clave, máximo], …]; suma en todos o en ninguno
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return false;
+  try {
+    const props = PropertiesService.getScriptProperties(), d = deMin_(ahoraMin_()).fecha;
+    let x = {}; try { x = JSON.parse(props.getProperty('TOPES_DIA') || '{}'); } catch (e) {}
+    if (x.d !== d) x = { d: d, n: {} };
+    if (topes.some(t => (x.n[t[0]] || 0) >= t[1])) return false;
+    if (soloMirar) return true;
+    topes.forEach(t => { x.n[t[0]] = (x.n[t[0]] || 0) + 1; });
+    props.setProperty('TOPES_DIA', JSON.stringify(x)); return true;
+  } catch (e) { console.warn('topes: ' + e); return false; } finally { lock.releaseLock(); }
+}
+function puedeAvisar_(email) {
+  const h = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(email.toLowerCase(), 'destino')).slice(0, 12);
+  return contarDia_([['c_' + h, MAX_CORREOS_DESTINO_DIA], ['m_' + 'uno', MAX_CORREOS_NEGOCIO_DIA]]);
 }
 function limpiar_(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max); }
 
@@ -276,7 +308,7 @@ function cambiarEstadoInterno_(id, nuevo, motivo) {
     if (TRANSICIONES[actual].indexOf(nuevo) < 0) throw falla_('estado_invalido');
     if (nuevo === 'No vino' && aMin_(String(val('fecha').getValue()), String(val('hora').getValue())) > ahoraMin_()) throw falla_('aun_no_es_la_hora');
     val('estado').setValue(nuevo);
-    if (motivo) val('motivo_cancelacion').setValue(motivo);
+    if (motivo) val('motivo_cancelacion').setValue(valorCelda_('motivo_cancelacion', motivo));
     val('actualizado').setValue(new Date().toISOString());
     if (nuevo === 'Cancelado' || nuevo === 'No vino' || nuevo === 'Reprogramado') liberarSlots_(id);
     return true;
@@ -322,7 +354,7 @@ function vincularCliente_(p, u) {
     const d = sh.getDataRange().getValues(), tel = String(t.contacto_tel).replace(/[^\d]/g, ''); let n = 0;
     for (let i = 1; i < d.length; i++) {
       const propio = String(d[i][iId]) === String(t.id), mismoTel = tel.length >= 6 && String(d[i][iT]).replace(/[^\d]/g, '') === tel && !d[i][iC];
-      if (propio || mismoTel) { sh.getRange(i + 1, iC + 1).setValue(cid); sh.getRange(i + 1, iN + 1).setValue(nom); n++; }
+      if (propio || mismoTel) { sh.getRange(i + 1, iC + 1).setValue(valorCelda_('cliente_id', cid)); sh.getRange(i + 1, iN + 1).setValue(valorCelda_('cliente_nombre', nom)); n++; }
     }
     return { ok: true, vinculados: n };
   } finally { lock.releaseLock(); }
